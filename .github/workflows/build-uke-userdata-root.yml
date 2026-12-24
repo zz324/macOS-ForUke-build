@@ -78,14 +78,15 @@ jobs:
         run: |
           set -euo pipefail
           ./unixnu defconfig uke-macos_defconfig -D ../device
-          ./unixnu tree -D ../device
-          test -d out/uke/macos-27.3-uke/uke-macos/tree/scripts/policies/26C5035r
+          ./unixnu fetch -D ../device
 
       - name: Fetch IPSW disk images (OS, SystemOS, App)
         working-directory: UniXNU
         run: |
           set -euo pipefail
           ./unixnu ipsw fetch OS Cryptex1,SystemOS Cryptex1,AppOS -D ../device | tee /tmp/ipsw-fetch.txt
+          ./unixnu tree -D ../device
+          test -d out/uke/macos-27.3-uke/uke-macos/tree/scripts/policies/26C5035r
           ls -lh out/ipsw/26C5035r/
           df -h
 

@@ -113,6 +113,12 @@ jobs:
           done
           [ "$ok" = 1 ]
 
+      - name: fetch UniXNU source feeds (SM7675 SoC layer and pinned git sources)
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          ./unixnu fetch -D ../device
+
       - name: platform seed
         env:
           seed: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
