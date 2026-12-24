@@ -117,7 +117,7 @@ jobs:
               policy = policy_root / name
               verification = json.loads((policy / 'verification.json').read_text())
               header = (policy / 'manifest.header.bin').read_bytes()
-              if len(header) < 160 or header[:8] != b'VROOT01':
+              if len(header) < 160 or header[:7] != b'VROOT01':
                   sys.exit(f'{name}: bad signed header')
               image_bytes, expected_blocks = struct.unpack_from('<QQ', header, 24)
               expected_image_sha = header[56:88].hex()
