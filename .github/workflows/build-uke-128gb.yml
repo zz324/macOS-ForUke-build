@@ -51,10 +51,11 @@ jobs:
           ref: 98618c197e789acfd7ac6755ad23bf7e04881780
           path: UniXNU-sm7675-common
 
-      - name: Check out the device firmware
+      - name: Check out the device firmware (hardware-verified uke branch)
         uses: actions/checkout@v4
         with:
-          repository: Allenwdk/uefi-uke
+          repository: TongHuaQWQ/uefi-uke
+          ref: 7cceb1800ec452757c1a795e811c2e27d5390813
           path: uefi-uke
           submodules: recursive
 
@@ -62,10 +63,10 @@ jobs:
       # with UKE_VENDOR_HW=0 the build must not reference the untracked stock
       # RawFiles/SecParti.cfg, and PlatformPeiLibNull avoids the OS3 XBL
       # EFI_KERNEL_PROTOCOL SEC exception. Upstream PR: TongHuaQWQ/uefi-uke#7.
-      - name: apply verified uke UEFI fixes (gate SecParti.cfg, PlatformPeiLibNull)
+      - name: apply verified uke UEFI fixes (SecParti gate, PlatformPeiLibNull, UKE_VENDOR_BUTTONS=0)
         run: |
           python3 - <<'PY'
-          import pathlib
+          import pathlib, re
           raw = pathlib.Path('uefi-uke/Platforms/Xiaomi/ukePkg/Include/RAW.inc')
           s = raw.read_text()
           if '!if $(UKE_VENDOR_HW) == 1' not in s:
@@ -85,10 +86,18 @@ jobs:
               if anchor not in d:
                   raise SystemExit('uke.dsc: MemoryMapLib anchor not found')
               d = d.replace(anchor, anchor + '  ' + override + '\n', 1)
-              dsc.write_text(d)
               print('patched uke.dsc: PlatformPeiLib -> PlatformPeiLibNull')
           else:
               print('uke.dsc: PlatformPeiLibNull already present')
+          # PR TongHuaQWQ/uefi-uke#7: use the open-source UkeButtonsDxe instead of the vendor button driver.
+          d, n = re.subn(r'^(\s*UKE_VENDOR_BUTTONS\s*=\s*)1\s*$', r'\g<1>0', d, flags=re.M)
+          if n:
+              print(f'patched uke.dsc: UKE_VENDOR_BUTTONS=0 ({n})')
+          elif re.search(r'^\s*UKE_VENDOR_BUTTONS\s*=\s*0\s*$', d, flags=re.M):
+              print('uke.dsc: UKE_VENDOR_BUTTONS already 0')
+          else:
+              print('uke.dsc: UKE_VENDOR_BUTTONS line not present')
+          dsc.write_text(d)
           PY
 
       - name: tools
@@ -409,6 +418,17 @@ jobs:
             --kernel-arg=gpu-metal=2 \
             --kernel-arg=bluetooth=0 \
             --kernel-arg=native-ufs-mcq=0
+
+      # board.toml: the boot partition has no ramdisk; the payload is the vendor_boot
+      # vendor ramdisk at 0x1000000.  The release step packs the payload into boot.img
+      # anyway because the payload output exists, so repack boot.img with an empty ramdisk.
+      - name: repack boot.img without payload ramdisk
+        run: |
+          set -euo pipefail
+          DTB=$(ls UniXNU/out/uke/*/*/tree/build/uke/uke.dtb | head -1)
+          echo "dtb: $DTB"
+          python3 UniXNU/unixnu bootimg -D device --uefi uefi-uke \
+            --dtb "$DTB" --ramdisk none
 
       - name: vendor_boot from stock vendor_boot_a + payload ramdisk
         run: |
